@@ -3,14 +3,15 @@ package com.example.file_converter.service;
 import com.example.file_converter.converter.ConversionOutput;
 import com.example.file_converter.entity.Inbox;
 import com.example.file_converter.entity.Outbox;
+import com.example.file_converter.entity.Status;
 import com.example.file_converter.event.FileConvertedEvent;
 import com.example.file_converter.event.FileUploadedEvent;
 import com.example.file_converter.repository.InboxRepository;
 import com.example.file_converter.repository.OutboxRepository;
-import tools.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.ObjectMapper;
 
 import java.time.Instant;
 import java.util.List;
@@ -18,8 +19,6 @@ import java.util.UUID;
 
 @Service
 public class ResultWriter {
-
-    private static final String RESULT_TOPIC = "file.converted";
 
     private final InboxRepository inboxRepository;
     private final OutboxRepository outboxRepository;
@@ -38,8 +37,10 @@ public class ResultWriter {
 
     @Transactional
     public void writeSuccess(FileUploadedEvent event, List<ConversionOutput> pdfs) {
-        Inbox inbox = new Inbox();
-        inbox.setEventId(UUID.fromString(event.eventId()));
+        Inbox inbox = inboxRepository.findById(UUID.fromString(event.eventId()))
+                .orElseThrow(() -> new IllegalStateException(
+                        "Нет отметки PROCESSING для события " + event.eventId()));
+        inbox.setStatus(Status.PROCESSED);
         inbox.setProcessedAt(Instant.now());
         inboxRepository.save(inbox);
 
@@ -47,12 +48,11 @@ public class ResultWriter {
         FileConvertedEvent outgoing = new FileConvertedEvent(
                 outgoingEventId.toString(),
                 "FileConverted",
-                event.sagaId(),
                 event.eventId(),
                 Instant.now().toString(),
                 new FileConvertedEvent.Payload(
-                        event.payload().bucket(),
-                        event.payload().objectKey(),
+                        event.bucket(),
+                        event.filePath(),
                         pdfs.stream()
                                 .map(pdf -> new FileConvertedEvent.Output(outputBucket, pdf.objectKey()))
                                 .toList())
@@ -60,7 +60,7 @@ public class ResultWriter {
 
         Outbox outbox = new Outbox();
         outbox.setId(outgoingEventId);
-        outbox.setTopic(RESULT_TOPIC);
+        outbox.setStatus(Status.PENDING);
         outbox.setPayload(toJson(outgoing));
         outboxRepository.save(outbox);
     }

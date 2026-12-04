@@ -7,3 +7,5 @@ databaseChangeLog:
               tag: baseline
     - include:
           file: db/changelog/v1/01-create-inbox-outbox.yaml
+    - include:
+        file: db/changelog/v1/02-add-status-and-drop-topic.yaml

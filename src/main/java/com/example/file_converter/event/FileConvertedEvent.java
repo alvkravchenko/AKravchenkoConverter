@@ -5,7 +5,6 @@ import java.util.List;
 public record FileConvertedEvent(
         String eventId,
         String eventType,
-        String sagaId,
         String causationId,
         String occurredAt,
         Payload payload

@@ -19,10 +19,8 @@ public class FileUploadedListener {
 
     @KafkaListener(topics = "file.uploaded", groupId = "file-converter")
     public void listen(FileUploadedEvent event, Acknowledgment ack) throws Exception {
-        log.info("Получено событие: eventId={}, sagaId={}, файл={}/{}",
-                event.eventId(), event.sagaId(),
-                event.payload().bucket(), event.payload().objectKey());
-
+        log.info("Получено событие: eventId={}, файл={}/{}",
+                event.eventId(), event.bucket(), event.filePath());
         processor.process(event);
         ack.acknowledge();
     }

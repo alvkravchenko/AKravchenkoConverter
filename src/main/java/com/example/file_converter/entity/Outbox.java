@@ -1,9 +1,6 @@
 package com.example.file_converter.entity;
 
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.Id;
-import jakarta.persistence.Table;
+import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -25,9 +22,6 @@ public class Outbox {
     @Column(name = "id")
     private UUID id;
 
-    @Column(name = "topic", nullable = false)
-    private String topic;
-
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "payload", nullable = false)
     private String payload;
@@ -38,4 +32,8 @@ public class Outbox {
 
     @Column(name = "published_at")
     private Instant publishedAt;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "status", nullable = false)
+    private Status status;
 }
