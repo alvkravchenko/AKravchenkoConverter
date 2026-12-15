@@ -10,6 +10,7 @@ import com.example.file_converter.repository.InboxRepository;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -53,6 +54,7 @@ public class ConversionProcessor {
         });
     }
 
+    @Transactional(rollbackFor = Exception.class)
     public void process(FileUploadedEvent event) throws Exception {
         UUID eventId = UUID.fromString(event.eventId());
 
@@ -72,24 +74,34 @@ public class ConversionProcessor {
         List<ConversionOutput> uploaded = new ArrayList<>();
 
         try {
-        Converter converter = resolver.resolve(sourceKey)
-                .orElseThrow(() -> new IllegalArgumentException("Нет конвертера для файла " + sourceKey));
+            Converter converter = resolver.resolve(sourceKey)
+                    .orElseThrow(() -> new IllegalArgumentException("Нет конвертера для файла " + sourceKey));
 
-        byte[] source = storage.download(sourceBucket, sourceKey);
-        List<ConversionOutput> pdfs = converter.convert(source, sourceKey);
-        for (ConversionOutput pdf : pdfs) {
-            storage.upload(outputBucket, pdf.objectKey(), pdf.content(), "application/pdf");
-            uploaded.add(pdf);
-        }
+            byte[] source = storage.download(sourceBucket, sourceKey);
+            List<ConversionOutput> pdfs = converter.convert(source, sourceKey);
+            for (ConversionOutput pdf : pdfs) {
+                storage.upload(outputBucket, pdf.objectKey(), pdf.content(), "application/pdf");
+                uploaded.add(pdf);
+            }
 
-        resultWriter.writeSuccess(event, pdfs);
+            resultWriter.writeSuccess(event, pdfs);
 
-        log.info("Файл {} сконвертирован, PDF: {}", sourceKey,
-                pdfs.stream().map(ConversionOutput::objectKey).toList());
+            log.info("Файл {} сконвертирован, PDF: {}", sourceKey,
+                    pdfs.stream().map(ConversionOutput::objectKey).toList());
         } catch (Exception e) {
             log.error("Обработка события {} упала, откатываем результат", eventId, e);
-            rollback(eventId, uploaded);
+            deleteUploaded(uploaded);
             throw e;
+        }
+    }
+
+    private void deleteUploaded(List<ConversionOutput> uploaded) {
+        for (ConversionOutput pdf : uploaded) {
+            try {
+                storage.delete(outputBucket, pdf.objectKey());
+            } catch (Exception cleanupError) {
+                log.warn("Не удалось удалить {} из MinIO", pdf.objectKey(), cleanupError);
+            }
         }
     }
 }
