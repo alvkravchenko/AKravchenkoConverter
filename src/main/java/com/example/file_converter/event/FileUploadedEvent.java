@@ -4,6 +4,7 @@ public record FileUploadedEvent(
         String eventId,
         String eventType,
         String bucket,
-        String filePath
+        String filePath,
+        String occurredAt
 ) {
 }
