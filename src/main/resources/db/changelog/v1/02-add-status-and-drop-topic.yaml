@@ -1,0 +1,58 @@
+databaseChangeLog:
+  - changeSet:
+      id: 03-add-status-to-inbox
+      author: ALVKRAVCHENKO
+      changes:
+        - addColumn:
+            tableName: inbox
+            columns:
+              - column:
+                  name: status
+                  type: VARCHAR(20)
+        - update:
+            tableName: inbox
+            columns:
+              - column:
+                  name: status
+                  value: PROCESSED
+        - addNotNullConstraint:
+            tableName: inbox
+            columnName: status
+            columnDataType: VARCHAR(20)
+
+  - changeSet:
+      id: 04-add-status-to-outbox
+      author: ALVKRAVCHENKO
+      changes:
+        - addColumn:
+            tableName: outbox
+            columns:
+              - column:
+                  name: status
+                  type: VARCHAR(20)
+        - update:
+            tableName: outbox
+            columns:
+              - column:
+                  name: status
+                  value: PROCESSED
+            where: published_at IS NOT NULL
+        - update:
+            tableName: outbox
+            columns:
+              - column:
+                  name: status
+                  value: PENDING
+            where: published_at IS NULL
+        - addNotNullConstraint:
+            tableName: outbox
+            columnName: status
+            columnDataType: VARCHAR(20)
+
+  - changeSet:
+      id: 05-drop-topic-from-outbox
+      author: ALVKRAVCHENKO
+      changes:
+        - dropColumn:
+            tableName: outbox
+            columnName: topic
