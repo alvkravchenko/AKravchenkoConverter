@@ -35,3 +35,7 @@ minio:
     bucket:
       input: ${MINIO_BUCKET_INPUT:uploaded}
       output: ${MINIO_BUCKET_OUTPUT:converted}
+eureka:
+  client:
+    service-url:
+      defaultZone: http://localhost:8761/eureka/
